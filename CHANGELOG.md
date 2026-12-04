@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.2](https://github.com/PrivateAIM/node-pod-orchestration/compare/v1.5.1...v1.5.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* drop POAPI prefix and timestamp from analysis log messages ([2dc3bc8](https://github.com/PrivateAIM/node-pod-orchestration/commit/2dc3bc8a0982d968f3ed0d983a90122b8c4c6df5))
+
 ## [1.5.1](https://github.com/PrivateAIM/node-pod-orchestration/compare/v1.5.0...v1.5.1) (2026-11-24)
 
 
