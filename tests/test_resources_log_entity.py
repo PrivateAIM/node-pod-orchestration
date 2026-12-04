@@ -108,8 +108,9 @@ class TestCreateStartUpErrorLog:
             status="stuck",
         )
         # restart_num < MAX_RESTARTS -> non-terminating, logged as a warning
-        assert "ANALYSISSTARTUPWARNING" in log.log
-        assert "failed to connect" in log.log
+        assert log.log == (
+            f"The analysis failed to connect to other node components [restart 1 of {MAX_RESTARTS}]."
+        )
         assert f"restart 1 of {MAX_RESTARTS}" in log.log
         assert "Terminating analysis as failed." not in log.log
         assert log.log_type == "warn"
@@ -125,8 +126,7 @@ class TestCreateStartUpErrorLog:
             status="stuck",
         )
         # restart_num == MAX_RESTARTS -> terminating, logged as an error
-        assert "ANALYSISSTARTUPERROR" in log.log
-        assert "took too long during startup" in log.log
+        assert log.log.startswith("The analysis took too long during startup")
         assert f"restart 3 of {MAX_RESTARTS}" in log.log
         assert "Terminating analysis as failed." in log.log
         assert log.log_type == "error"
@@ -224,6 +224,6 @@ class TestAnalysisStoppedLog:
     def test_log_content(self):
         """Verify log message content."""
         log = AnalysisStoppedLog(analysis_id="analysis-99")
-        assert "ANALYSISSTOPPED" in log.log
+        assert log.log == "The analysis was stopped either locally, or externally on another node."
         assert log.analysis_id == "analysis-99"
         assert log.log_type == "info"
