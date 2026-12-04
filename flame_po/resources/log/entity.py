@@ -6,7 +6,6 @@ stop requests) in a consistent shape before they are forwarded to the Hub.
 """
 
 import uuid
-import time
 from datetime import datetime
 from typing import Literal
 
@@ -83,26 +82,13 @@ class CreateStartUpErrorLog(CreateLogEntity):
         terminating = restart_num >= MAX_RESTARTS
         term_msg = " -> Terminating analysis as failed." if terminating else ""
         if error_type == "stuck":
-            log = (
-                f"[flame -- POAPI: ANALYSISSTARTUP{'ERROR' if terminating else 'WARNING'} -- "
-                f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())}] "
-                f"The analysis failed to connect to other node components "
-                f"[restart {restart_num} of {MAX_RESTARTS}].{term_msg}"
-            )
+            log = ("The analysis failed to connect to other node components "
+                   f"[restart {restart_num} of {MAX_RESTARTS}].{term_msg}")
         elif error_type == "slow":
-            log = (
-                f"[flame -- POAPI: ANALYSISSTARTUP{'ERROR' if terminating else 'WARNING'} -- "
-                f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())}] "
-                f"The analysis took too long during startup and was restarted "
-                f"[restart {restart_num} of {MAX_RESTARTS}].{term_msg}"
-            )
+            log = ("The analysis took too long during startup and was restarted "
+                   f"[restart {restart_num} of {MAX_RESTARTS}].{term_msg}")
         elif error_type == "k8s":
-            log = (
-                f"[flame -- POAPI: ANALYSISSTARTUP{'ERROR' if terminating else 'WARNING'} -- "
-                f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())}] "
-                f"The analysis failed to deploy in kubernetes "
-                f"[restart {restart_num} of {MAX_RESTARTS}].{term_msg}"
-            )
+            log = f"The analysis failed to deploy in kubernetes [restart {restart_num} of {MAX_RESTARTS}].{term_msg}"
             if k8s_error_msg:
                 log += f"\n\tKubernetesApiError: {k8s_error_msg}."
         else:
@@ -122,11 +108,7 @@ class AnalysisStoppedLog(CreateLogEntity):
 
     def __init__(self, analysis_id: str) -> None:
         """Build the stop log for ``analysis_id`` with status ``stopped``."""
-        log = (
-            f"[flame -- POAPI: ANALYSISSTOPPED -- "
-            f"{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())}] "
-            f"Info: The analysis was stopped either locally, or externally on another node."
-        )
+        log = "The analysis was stopped either locally, or externally on another node."
         super().__init__(
             log=log,
             log_type="info",
