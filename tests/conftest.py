@@ -22,8 +22,7 @@ _TEST_ENV_VARS = {
     "POSTGRES_USER": "test_user",
     "POSTGRES_PASSWORD": "test_password",
     "POSTGRES_DB": "test_db",
-    # Authup JWKS for token verification; KEYCLOAK_URL is deliberately unset so the
-    # session runs in Authup mode (flame_po/api/constants.py decides at import time)
+    # Authup JWKS for token verification (read by flame_po/api/constants.py at import time)
     "AUTHUP_JWKS_URL": "http://authup.test/jwks",
     "HUB_CLIENT_ID": "test_hub_client",
     "HUB_CLIENT_SECRET": "test_hub_secret",
@@ -50,8 +49,6 @@ def mock_env_vars():
     for key, value in _TEST_ENV_VARS.items():
         original[key] = os.environ.get(key)
         os.environ[key] = value
-    # Keep the session in Authup mode even if the developer's shell sets KEYCLOAK_URL.
-    original["KEYCLOAK_URL"] = os.environ.pop("KEYCLOAK_URL", None)
 
     yield
 
@@ -234,7 +231,7 @@ def api_test_client(mock_database, mock_hub_client, mock_k8s_clients):
     Bypasses OAuth via FastAPI dependency_overrides.
     """
     from starlette.testclient import TestClient
-    from flame_po.api.oauth import valid_access_token, valid_analysis_token
+    from flame_po.api.oauth import valid_analysis_token
 
     captured_app = None
 
@@ -271,12 +268,7 @@ def api_test_client(mock_database, mock_hub_client, mock_k8s_clients):
 
     assert captured_app is not None, "Failed to capture FastAPI app from uvicorn.run"
 
-    # Authup mode wires valid_analysis_token on every route; valid_access_token
-    # (Keycloak mode) is overridden as well so the fixture works in both modes.
-    captured_app.dependency_overrides[valid_access_token] = lambda: {
-        "sub": "test-user",
-        "preferred_username": "tester",
-    }
+    # valid_analysis_token guards every protected route.
     captured_app.dependency_overrides[valid_analysis_token] = lambda: {
         "sub": "test-client",
         "sub_kind": "client",

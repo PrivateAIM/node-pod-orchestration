@@ -12,7 +12,7 @@ Each analysis runs in a dedicated Kubernetes deployment with an nginx reverse-pr
 - Background status loop that syncs pod state with the FLAME Hub and auto-restarts stuck pods (up to 3 restarts, then `FAILED`)
 - Archival of completed analyses to a separate database table
 - Structured JSON logging with custom log levels (`ACTION`, `STATUS_LOOP`)
-- JWT authentication against the global Authup instance (client tokens only) on all endpoints except `/po/healthz`, with a deprecated fallback to a local Keycloak realm
+- JWT authentication against the global Authup instance (client tokens only) on all endpoints except `/po/healthz`
 
 ## Tech Stack
 
@@ -22,7 +22,7 @@ Each analysis runs in a dedicated Kubernetes deployment with an nginx reverse-pr
 | Web framework    | FastAPI + Uvicorn (port 8000)             |
 | Orchestration    | Kubernetes Python client                  |
 | Database         | PostgreSQL + SQLAlchemy 2.0               |
-| Auth             | Keycloak / Authup (OAuth2 / JWT)          |
+| Auth             | Authup (OAuth2 / JWT)                     |
 | Package manager  | Poetry                                    |
 | Lint / format    | Ruff (via pre-commit)                     |
 | Container base   | `python:3.11-alpine` (non-root UID 10000) |
@@ -89,19 +89,11 @@ When an analysis finishes (`EXECUTED`, `FAILED`, or `STUCK` after the restart li
 
 Base path: `/po` — all endpoints require a valid bearer token except `GET /po/healthz`.
 
-The token issuer is selected at startup by `KEYCLOAK_URL`:
+Every endpoint verifies tokens against the global Authup JWKS (`AUTHUP_JWKS_URL`). Only Authup
+**client** tokens are accepted (`sub_kind == "client"`, e.g. analysis tokens or the node's Hub
+client); Authup user tokens are rejected.
 
-- **Authup** (default, `KEYCLOAK_URL` unset or empty): every endpoint verifies tokens against the
-  global Authup JWKS (`AUTHUP_JWKS_URL`). Only Authup **client** tokens are accepted
-  (`sub_kind == "client"`, e.g. analysis tokens or the node's Hub client); Authup user tokens are
-  rejected.
-- **Keycloak** (deprecated, `KEYCLOAK_URL` set and non-empty): all endpoints except
-  `POST /po/stream_logs` verify tokens against the local Keycloak realm (`KEYCLOAK_URL` /
-  `KEYCLOAK_REALM`) and log a deprecation warning per request. `POST /po/stream_logs` is always
-  verified against Authup, since analysis tokens are minted by Authup (`AUTHUP_TOKEN_URL`), so
-  `AUTHUP_JWKS_URL` is required in this mode as well.
-
-If `AUTHUP_JWKS_URL` is missing, every Authup-verified endpoint answers with `500`.
+If `AUTHUP_JWKS_URL` is missing, every protected endpoint answers with `500`.
 
 | Method | Path                           | Purpose                            |
 |--------|--------------------------------|------------------------------------|
@@ -129,7 +121,7 @@ lags behind them.
 | Variable | Description |
 |----------|-------------|
 | `POSTGRES_HOST`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | PostgreSQL connection |
-| `AUTHUP_JWKS_URL` | Global Authup JWKS endpoint, used to verify API tokens (all endpoints in Authup mode, `/po/stream_logs` in Keycloak mode; see [API](#api)) |
+| `AUTHUP_JWKS_URL` | Global Authup JWKS endpoint, used to verify API tokens (see [API](#api)) |
 | `AUTHUP_TOKEN_URL` | Global Authup token endpoint, used to mint each analysis's access token |
 | `RESULT_CLIENT_ID`, `RESULT_CLIENT_SECRET` | Result-service OAuth client |
 | `HUB_CLIENT_ID`, `HUB_CLIENT_SECRET`, `HUB_URL_CORE`, `HUB_URL_AUTH` | FLAME Hub access |
@@ -152,7 +144,6 @@ lags behind them.
 | `NGINX_IMAGE` | Image for the reverse-proxy sidecar | `nginx/nginx-unprivileged:1.31.9-alpine-slim` |
 | `NET_STATS_ENABLED` | Enable the network-statistics sidecar (`1` / `true`) | disabled |
 | `NET_STATS_IMAGE` | Image for that sidecar | `busybox:1.37` |
-| `KEYCLOAK_URL`, `KEYCLOAK_REALM` | Deprecated. A non-empty `KEYCLOAK_URL` switches the API to Keycloak mode (see [API](#api)) | unset, `flame` |
 
 ## Project Layout
 
@@ -161,7 +152,7 @@ flame_po/
 ├── main.py               # Entry point: config load + API and status threads
 ├── api/
 │   ├── api.py            # FastAPI app + all REST endpoints
-│   ├── constants.py      # Auth backend selection (Authup / Keycloak)
+│   ├── constants.py      # Shared Authup auth objects (JWKS client, bearer scheme)
 │   └── oauth.py          # Bearer token validation
 ├── k8s/
 │   ├── kubernetes.py     # K8s resource creation

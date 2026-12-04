@@ -1,27 +1,14 @@
-"""Authentication backend selection and shared auth objects for the API.
+"""Shared auth objects for the API.
 
-The backend for the regular API routes is chosen once at import time:
+Every protected route is verified against the global Authup instance's JWKS
+(``AUTHUP_JWKS_URL``).
 
-* Authup (default): if ``KEYCLOAK_URL`` is unset or empty
-  (:data:`KEYCLOAK_URL_FOUND` is ``False``), every protected route is
-  verified against the global Authup instance's JWKS (``AUTHUP_JWKS_URL``).
-* Keycloak (deprecated): if ``KEYCLOAK_URL`` is set and non-empty, the regular
-  routes are verified against the local Keycloak realm
-  (``KEYCLOAK_URL`` / ``KEYCLOAK_REALM``), while ``POST /po/stream_logs``
-  still uses Authup, as analysis tokens are always minted by Authup.
-
-Module-level objects used by :mod:`flame_po.api.oauth` and :mod:`flame_po.api.api`:
+Module-level objects used by :mod:`flame_po.api.oauth`:
 
 * :data:`AUTHUP_CLIENT`: cached :class:`_ProxiedPyJWKClient` for Authup's
-  JWKS, or ``None`` if ``AUTHUP_JWKS_URL`` is unset or empty. Always built,
-  independent of the selected backend.
+  JWKS, or ``None`` if ``AUTHUP_JWKS_URL`` is unset or empty.
 * :data:`AUTHUP_SCHEME`: ``HTTPBearer`` yielding
-  ``HTTPAuthorizationCredentials``; always built.
-* :data:`KEYCLOAK_REALM_BASE`: base URL of the realm's OpenID Connect
-  endpoints (``.../protocol/openid-connect``); ``None`` in Authup mode.
-* :data:`KEYCLOAK_SCHEME`: ``OAuth2AuthorizationCodeBearer`` yielding the raw
-  token string (also drives the OpenAPI docs' login flow); ``None`` in Authup
-  mode.
+  ``HTTPAuthorizationCredentials``.
 """
 
 import os
@@ -30,12 +17,10 @@ from typing import Any
 from jwt import PyJWKClient
 from jwt.exceptions import PyJWKClientConnectionError
 from httpx2 import HTTPError
-from fastapi.security import HTTPBearer, OAuth2AuthorizationCodeBearer
+from fastapi.security import HTTPBearer
 
 from flame_po.utils.hub_client import init_proxied_http_client
 
-
-KEYCLOAK_URL_FOUND = "KEYCLOAK_URL" in os.environ and bool(os.getenv("KEYCLOAK_URL")) # False -> strictly verify against global Authup, True -> allow local Keycloak
 
 class _ProxiedPyJWKClient(PyJWKClient):
     """PyJWKClient that fetches the JWK set through the node's Hub proxy/CA settings.
@@ -67,16 +52,3 @@ _AUTHUP_JWKS_URL = os.getenv("AUTHUP_JWKS_URL")
 AUTHUP_CLIENT = _ProxiedPyJWKClient(_AUTHUP_JWKS_URL) if _AUTHUP_JWKS_URL else None
 AUTHUP_SCHEME = HTTPBearer()  # Extracts the raw bearer token from the Authorization header
 
-
-if KEYCLOAK_URL_FOUND:
-    _KEYCLOAK_URL = os.getenv("KEYCLOAK_URL")
-    # Base URL of the realm's OpenID Connect endpoints (token, auth, certs)
-    KEYCLOAK_REALM_BASE = f"{_KEYCLOAK_URL}/realms/{os.getenv('KEYCLOAK_REALM', 'flame')}/protocol/openid-connect"
-    # Authorization code flow against the local Keycloak realm (also used by the OpenAPI docs)
-    KEYCLOAK_SCHEME = OAuth2AuthorizationCodeBearer(
-        tokenUrl=f"{KEYCLOAK_REALM_BASE}/token",
-        authorizationUrl=f"{KEYCLOAK_REALM_BASE}/auth",
-        refreshUrl=f"{KEYCLOAK_REALM_BASE}/token",
-    )
-else:
-    KEYCLOAK_REALM_BASE, KEYCLOAK_SCHEME = None, None
